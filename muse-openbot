@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+umask 077
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+state=${MUSE_OPENBOT_HOME:-"$HOME/.local/share/muse-openbot"}
+case "$state" in /*) ;; *) echo "MUSE_OPENBOT_HOME must be an absolute path" >&2; exit 1;; esac
+export MUSE_OPENBOT_HOME="$state"
+export PATH="$PATH:$HOME/.local/bin:$HOME/.npm-global/bin:/opt/homebrew/bin:/usr/local/bin"
+python="$state/venv/bin/python"
+case "${1:-help}" in
+  setup)
+    command -v uv >/dev/null || { echo 'Install uv first (see README.md).' >&2; exit 1; }
+    command -v opencode >/dev/null || { echo 'Install the OpenCode CLI first.' >&2; exit 1; }
+    mkdir -p "$state"
+    if [ ! -x "$python" ]; then
+      uv venv --python 3.12 "$state/venv"
+    fi
+    uv pip install --python "$python" -r "$root/requirements.txt"
+    uv pip check --python "$python"
+    echo 'Ready. Next: ./muse-openbot test'
+    exit 0 ;;
+  help|-h|--help)
+    echo 'Usage: ./muse-openbot setup | test | verify | browser-test | login | configure | on [--lan IP/prefix] | check | chat | off | snippet'
+    exit 0 ;;
+esac
+[ -x "$python" ] || { echo 'Run ./muse-openbot setup first.' >&2; exit 1; }
+cd "$state"
+exec "$python" -I -B "$root/bridge.py" "$@"
